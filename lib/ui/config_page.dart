@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/config_cubit.dart';
+import '../logic/descoberta_cubit.dart';
 
 class ConfigPage extends StatefulWidget {
   const ConfigPage({super.key});
@@ -44,8 +45,20 @@ class _ConfigPageState extends State<ConfigPage> {
     if (navigator.canPop()) navigator.pop();
   }
 
+  Future<void> _procurar() async {
+    final config = context.read<ConfigCubit>();
+    final navigator = Navigator.of(context);
+    final ip = await context.read<DescobertaCubit>().procurar();
+    if (ip == null || !mounted) return;
+    _controller.text = ip;
+    await config.salvar(ip);
+    if (navigator.canPop()) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final descoberta = context.watch<DescobertaCubit>().state;
+    final procurando = descoberta == EstadoDescoberta.procurando;
     return Scaffold(
       appBar: AppBar(title: const Text('Conectar ao elevador')),
       body: SafeArea(
@@ -60,6 +73,34 @@ class _ConfigPageState extends State<ConfigPage> {
                   'Digite o IP mostrado no display OLED do ESP32. '
                   'No emulador com o simulador, use 10.0.2.2:8080.',
                 ),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: procurando ? null : _procurar,
+                  icon: procurando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.search),
+                  label: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      procurando ? 'Procurando...' : 'Procurar elevador',
+                    ),
+                  ),
+                ),
+                if (descoberta == EstadoDescoberta.naoEncontrada)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Elevador não encontrado. Confira se o celular e o '
+                      'ESP32 estão na mesma rede, ou digite o IP abaixo.',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _controller,
